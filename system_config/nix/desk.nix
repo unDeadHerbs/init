@@ -41,7 +41,8 @@ in
           serviceConfig = {
             Type = "simple";
             User = config.per_system_config.auto_login_account;
-            ExecStart = ''${pkgs.deskflow}/bin/deskflow-core client -f --restart windmills.local'';
+            #ExecStart = ''${pkgs.deskflow}/bin/deskflow-core client -f --restart windmills.local'';
+            ExecStart = ''${pkgs.deskflow}/bin/deskflow-core client -f --restart 192.168.1.172'';
             ExecStop = ''${pkgs.procps}/bin/pkill deskflow-core'';
           };
         };
