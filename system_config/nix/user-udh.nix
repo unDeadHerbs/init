@@ -23,14 +23,12 @@ in
         extraGroups = ["networkmanager" "wheel" "disk" "audio" "dialout" "video" "input"];
         shell = pkgs.zsh;
         packages = with pkgs; [
-          alejandra
-          bat
-          eza
-          i3status
+          alejandra # nix code formatter
+          i3status # tmux bar
           mc
           progress
           sshfs
-          wdiff
+          wdiff # better git diffs
           zsh
           zsh-autosuggestions
         ];
@@ -59,56 +57,61 @@ in
 
       users.users.udh.packages = with pkgs;
         [
-          alsa-utils
+          alsa-utils # for volume control interface
           (aspellWithDicts
             (dicts: with dicts; [en-computers])) # en-science]))
+          bat # cat replacement
           clang
           clang-tools
-          cowsay
-          dmenu
-          ed
+          cbonsai # tmux screensaver
+          cowsay # for MOTD
+          ed # Semi Preferred Editor
           emacs
-          feh
-          ffmpeg
-          figlet
-          flameshot
-          fzf
+          eza # ls replacement
+          feh # Image Viewer
+          ffmpeg # Video Manipulation
+          figlet # Cursive in Terminal
+          fzf # Fuzzy matching in terminal
           gnumake
           hunspell
           hunspellDicts.en_US
           hunspellDicts.en_GB-ise
           hunspellDicts.en_GB-ize
-          imagemagick
+          imagemagick # Image Manipulation
           libnotify
           links2
-          lynx
-          mattermost-desktop
-          mpv
-          pandoc
+          lynx # Terminal Web-Browser
+          pandoc # Document Format Converter
           python3
           #unstable.R
           #unstable.rstudio
-          scrot
           sl
-          telegram-desktop
           texliveFull
           tex
-          uv
-          xfce.xfce4-terminal
+          uv # Python Live Environments
           #youtube-dl
           zstd
           
           # libstdc++.so.6 for Numpy and others
           # stdenv.cc.cc.lib
           (pkgs.python3.withPackages (python-pkgs: with python-pkgs; [
-            # select Python packages here
+            # Python packages that require system changes to work
             #pandas
             numpy
           ]))
         ]
         ++ (
           if (config.per_system_config.gui_system != "tui")
-          then [google-chrome]
+          then [
+            dmenu # Program Launcher
+            flameshot # Screenshot tool
+            google-chrome
+            mattermost-desktop
+            mpv # Video Player
+            scrot # Screenshots
+            telegram-desktop
+            xfce.xfce4-terminal
+          ]
           else []
         );
     })
