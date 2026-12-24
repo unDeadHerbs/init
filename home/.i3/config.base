@@ -36,6 +36,8 @@ bindsym $mod+Up focus up
 bindsym $mod+Right focus right
 bindsym $mod+XF86Back workspace prev
 bindsym $mod+XF86Forward workspace next
+bindsym $mod+$mod1+Left workspace prev
+bindsym $mod+$mod1+Right workspace next
 
 # move focused window : emacs bindings
 bindsym $mod+Shift+b move left

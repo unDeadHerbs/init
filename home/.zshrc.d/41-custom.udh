@@ -10,7 +10,7 @@ alias toascii="perl -ne 'chomp if eof;for(unpack(\"C*\")){print\"\$_ \"}print\"\
 alias spaceseperate="sed 's/./& /g'"
 alias unspaceseperate="sed 's/\(.\) /\1/g'"
 alias firstline="perl -pe '<>'"
-alias xarg="xargs -L 1 -d '\n'"
+alias xarg="xargs -L 1 -r"
 [[ $(hostname) = 'uDH-x201' ]] && alias delta="~/ai/cpp/stream/delta"
 exists espeak && alias toipa='espeak --stdin -q --ipa'
 alias buffer="sed''|perl -ne '\$a[\$n++]=\$_;if(eof){for(@a){print}}'|sed''"
@@ -44,7 +44,7 @@ _sh_quote() {
 exists curl && alias forcast='curl -s wttr.in|tail -n +8|head -n -2'
 if exists sox
 then
-    alias cleenmic='sox -d -n trim 0 .1 noiseprof|sox -d -d noisered'
+    alias cleanmic='sox -d -n trim 0 .1 noiseprof|sox -d -d noisered'
     alias trimsilence='sox - - silence -l 1 0.3 1% -1 2.0 1%'
 fi
 alias e.='e .'
@@ -68,7 +68,7 @@ exists ssh && ,(){
 	    ssh -o "LogLevel INFO" -E $TF $TO 2>/dev/null
 	    RET=$?
 	fi
-	cat $TF >&2
+	$PAGER $TF >&2
 	rm $TF
 	return $RET
     }
@@ -90,7 +90,8 @@ U(){
 		# the internet goes out, the backoff should reset on each
 		# successful connection.  The error returned can't help with that
 		# because they are both "no connection" (255) errors.
-		delay=1
+
+		: ${delay:=1} # Accept an initial delay as an env value
 		until "$@"
 		do
 				echo "Retrying Backoff=$delay"
@@ -153,6 +154,21 @@ command_to_string(){
 
 # A version of neofetch that gets the "full computer system" rather than just the local node.
 fullfetch(){
+		# TODO: new design
+		# - first stage
+		#   generates a list and pipes it, these can happen in parallel as the pipeline should be synced by lines?
+		# - Optional stage here
+		#   filter out duplicates
+		#   would need to also clean the avahi names to strip out the IPs, so that duplicates are easy to detect
+		# - second stage
+		#   for each try to connect and log the output to a temp file
+		#   if success, print the tmp file name
+		#   else delete the tmp file
+		# - third stage
+		#   read the tmp file names
+		#   print their contents
+		#   delete the tmp file
+		
 		# TODO: unique without buffering/sorting, the generation order is better
 		# TODO: perform each ssh in parallel and then print the results without interleaving
 		# TODO: check for duplicates, resolve to IP and then choose first of (config, avahi, ip)
@@ -309,25 +325,6 @@ exists inotifywait && exists make && exists watch && \
 				done
 		}
 
-[ "$(hostname)" = "windmills" ] && {
-		init_sync(){
-				# Double pass to ensure all directions
-				ls -d ~/network/*/home/*/init | while read ppp; do pushd "$ppp"; g f || return; g p || return; popd ; done		
-				pushd ~/init
-				git f || return
-				git p || return
-				popd
-				ls -d ~/network/*/home/*/init | while read ppp; do pushd "$ppp"; g f || return; g p || return; popd ; done		
-		}
-		init_stat(){
-				pushd ~/init
-				git stat
-				popd
-				ls -d ~/network/*/home/*/init | while read ppp; do pushd "$ppp"; g stat; popd ; done		
-		}
-		
-}
-
 exists nix-shell && n(){ NIXPKGS_ALLOW_UNFREE=1 nix-shell -p "$1" --command "$(_sh_quote "$@")" ; }
 
 exists mpv && vramp(){
@@ -352,7 +349,7 @@ exists mpv && vramp(){
 				# After some testing, that's a bit fast of a speedup for normal song lengths, switched to 20
 				seq 1 1000 | while read step ; do
 						speed=`echo "l($step)/l(20)+1" | bc -l`
-						mpv --vid=no --speed=$speed "$@"
+						mpv --vid=no --speed=$speed "$@" || return
 				done
 				# There's probably a better version of this; but, this will work for now
 				# I don't like that this is so~ slow to speed up
@@ -360,5 +357,221 @@ exists mpv && vramp(){
 				# TODO: This depends on song length for seed-up rate
 				# - Take the start time and measure from there?
 				# - Ask mpv for the length of the track so that "skipping" can move forwards in speed?
+
+				# TODO: also accept a list of songs, looping the whole list
+				# but getting faster after each song.
+
+				# TODO: Have a flag to play videos for when I'm actually
+				# wanting to watch something that ramps up
 		}
 
+
+min_time(){
+		# Make a command take at least a given amount of time.  Useful for
+		# if waiting for another process but still having work to do in
+		# parallel.
+		set +m
+		sleep "$1" & PID=$!
+		shift
+		set -m
+		"$@"
+		RET=$?
+		set +m
+		wait $PID
+		set -m
+		return $RET
+}
+
+when_log_crash() {
+		# This does correctly handle
+		# - The program being stopped early
+		# - The program running to completion
+		# - [C-c] stopping this function
+		# - keeps the underlying exit code (143 for early termination)
+		
+    if [ "$#" -lt 2 ]; then
+        echo "Usage: when_log_crash 'search_string' command [args...]" >&2
+        return 1
+    fi
+
+    local kill_pat="$1"
+    shift
+
+    local pipe
+    pipe=$(mktemp -u)
+    mkfifo "$pipe"
+    "$@" > "$pipe" 2>&1 &
+    local pid=$!
+
+		# This doesn't seem needed when experimenting and crashes
+		#local shadowed_traps
+    #shadowed_traps=$(trap -p INT TERM EXIT)
+    #trap 'kill "$pid" 2>/dev/null; exit' INT TERM EXIT
+
+    while IFS= read -r line; do
+        echo "$line" # Print directly to the function's stdout
+        if [[ "$line" == *"$kill_pat"* ]]; then
+            kill "$pid" 2>/dev/null
+            break
+        fi
+    done < "$pipe"
+
+		#eval "$shadowed_traps"
+		# clean up the child zombie
+    wait "$pid" 2>/dev/null
+		local exit_code=$?
+    rm -f "$pipe"
+		return "$exit_code"
+}
+
+alias uytdl="delay=1800 U when_log_crash ERROR youtube-dl --config-location ~/.config/youtube-dl/config"
+
+
+# Have a "failed" command check if it can be automatically "installed"
+command_not_found_handler() {
+    local cmd="$1"
+    shift
+    local -a args
+    args=("$@")
+
+    local answer
+    local output
+    local pkg
+
+		print -P "%F{yellow}Command \"%F{red}$cmd%F{yellow}\" is unavailable.%f"
+    
+    _cnf_confirm() {
+        print -Pn "%F{cyan}$1%f [y/N] "
+        read -r answer
+        [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]]
+    }
+		
+    # Check uv-installed tools.
+    if (( $+commands[uv] )); then
+        if uv tool list 2>/dev/null |
+            awk -v cmd="$cmd" '
+                /^[[:space:]]+- / {
+                    sub(/^[[:space:]]+- /, "")
+                    if ($1 == cmd) found=1
+                }
+                END { exit !found }
+            '
+        then
+            #if _cnf_confirm "uv has this executable installed. Use it?"; then
+                print -P "%F{cyan}Command \"$cmd\" not installed but found in uv tools, using. %f"
+                uv tool run "$cmd" "${args[@]}"
+                return $?
+            #fi
+        fi
+    fi
+
+		
+		# Check PyPI for a package providing the command.
+		if (( $+commands[uv] )) && (( $+commands[curl] )); then
+				local metadata
+				local provides=0
+
+				metadata=$(curl -fsSL \
+												"https://pypi.org/pypi/${cmd}/json" 2>/dev/null)
+
+				if [[ -n "$metadata" ]]; then
+						provides=$(printf '%s' "$metadata" |
+													 python3 -c '
+import json, sys
+
+try:
+    data = json.load(sys.stdin)
+    entry_points = data["info"].get("project_urls") or {}
+    # PyPI JSON does not expose console_scripts.
+    # Check package name only; executable mapping requires
+    # inspecting the wheel metadata.
+    print(1 if data["info"]["name"] else 0)
+except Exception:
+    print(0)
+' 2>/dev/null)
+
+						if [[ "$provides" == 1 ]]; then
+								# TODO: Ask if should be installed into uv tools for permanent acceptance?
+								if _cnf_confirm "uv can see a PyPI a package named '${cmd}'.  Use it?"; then
+										uv tool run --from "$cmd" "$cmd" "${args[@]}"
+										return $?
+								fi
+						fi
+				fi
+		fi
+
+
+    # Check Nix.
+    if (( $+commands[nix] )); then
+        if nix eval --raw "nixpkgs#${cmd}.name" \
+            >/dev/null 2>&1
+        then
+            if _cnf_confirm "Nix provides the package '${cmd}'.  Use it?"; then
+                nix shell "nixpkgs#${cmd}" \
+                    -c "$cmd" "${args[@]}"
+                return $?
+            fi
+        fi
+    fi
+
+    # Check Guix.
+    if (( $+commands[guix] )); then
+        if guix show "$cmd" >/dev/null 2>&1; then
+            if _cnf_confirm "Guix provides the package '${cmd}'.  Use it?"; then
+                guix shell "$cmd" -- "$cmd" "${args[@]}"
+                return $?
+            fi
+        fi
+    fi
+
+    # Gentoo package lookup.
+    if [[ -f /etc/gentoo-release ]]; then
+        local found=0
+
+        if (( $+commands[e-file] )); then
+            #print -P "%F{cyan}Searching Gentoo packages with e-file...%f"
+            output=$(e-file -q "$cmd" 2>/dev/null)
+            if [[ -n "$output" ]]; then
+								print -P "%F{cyan}Found Gentoo packages with e-file%f"
+                print -r -- "$output"
+                found=1
+            fi
+        fi
+
+        if (( $+commands[qfile] )); then
+            #print -P "%F{cyan}Searching installed packages with qfile...%f"
+            output=$(qfile -v "$cmd" 2>/dev/null)
+            if [[ -n "$output" ]]; then
+								print -P "%F{cyan}Found package with qfile%f"
+                print -r -- "$output"
+                found=1
+            fi
+        fi
+
+        if (( $+commands[eix] )); then
+            #print -P "%F{cyan}Searching Gentoo packages with eix...%f"
+            output=$(eix "$cmd" 2>/dev/null)
+            if [[ -n "$output" && ! "$output" =~ "No matches found" ]]; then
+								print -P "%F{cyan}Found Gentoo package with eix%f"
+                print -r -- "$output"
+                found=1
+            else
+								output=$(eix -S "$cmd" 2>/dev/null)
+								if [[ -n "$output" && ! "$output" =~ "No matches found" ]]; then
+										print -P "%F{cyan}Found Gentoo package with eix -S%f"
+										print -r -- "$output"
+										found=1
+								fi
+						fi
+        fi
+
+
+        if (( found )); then
+            #print -P "%F{green}Search completed for '$cmd'.%f"
+        else
+            print -P "%F{yellow}No matching package information found for \"%F{red}$cmd%F{yellow}\".%f"
+        fi
+    fi
+
+    return 127
+}

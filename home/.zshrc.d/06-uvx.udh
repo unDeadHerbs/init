@@ -28,4 +28,5 @@ if exists uvx; then
 		exists black    || alias black="uvx black"
 		exists ocrmypdf || alias ocrmypdf="uvx ocrmypdf"
 		exists whisper  || alias whisper="uvx --from openai-whisper whisper"
+		alias jupter-here="uvx -w numpy -w matplotlib -w scikit-learn jupyter notebook"
 fi

@@ -11,7 +11,7 @@ sleep   2 && xrandr --output DP-0 --rotate left
 # Start Transparency
 ##
 
-sleep   2 && picom &
+sleep   2 && picom --backend xrender &
 
 ##
 # Move Desktops to the correct screens
@@ -51,6 +51,9 @@ sleep  35 && i3-msg 'workspace 11; exec thunderbird' &
 #sleep  80 && i3-msg 'workspace  1; exec google-chrome-stable' &
 #wait for the tabs to load
 #sleep 100 && i3-msg 'layout tabbed' &
+
+sleep 100 && i3-msg 'workspace  4' &
+sleep 110 && i3-msg 'exec xfce4-terminal --default-working-directory="/home/udh/tmp/NIATM/website/NIATM_website" -e "bundle exec jekyll serve -H 0.0.0.0 -l"' &
 
 ##
 # Move to main workspace

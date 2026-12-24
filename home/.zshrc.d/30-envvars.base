@@ -1,5 +1,5 @@
 #! /usr/bin/env zsh
-# set up the enviorment variables that other programs use for settings
+# set up the environment variables that other programs use for settings
 source ~/.zshrc.d/01-local
 
 if [ -d "$HOME/bin" ]; then
