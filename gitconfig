@@ -23,6 +23,10 @@
 	prompt = false
 [status]
 	submodulesummary = true
+[diff]
+	algorithm = histogram		
+[protocol "file"]
+  allow = always
 [alias]
 
 	#

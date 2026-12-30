@@ -25,13 +25,13 @@ if type weather >/dev/null && type paste >/dev/null; then
 	if type cal > /dev/null; then
 	# TODO: check cal version instead?
     if uname -a |grep -Ei "(ubuntu|debian)" > /dev/null; then
-				paste <(cal) <(weather)
+				paste <(cal -m3) <(weather)
 		else
-				paste <(cal --color=always) <(weather)
+				paste <(cal -m3 --color=always) <(weather)
 		fi
 	else
 			weather
 	fi
 else if type cal > /dev/null; then
-    cal -3
+    cal -3m
 fi; fi

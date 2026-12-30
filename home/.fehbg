@@ -4,6 +4,6 @@
 [[ -e $HOME/init/bg/$(hostname).jpg ]] && feh --no-fehbg --bg-scale "$HOME/init/bg/$(hostname).jpg"
 
 # Future Thoughts
-# If there is nothing found, defautlt to somehting of the correct aspect ratio from
+# If there is nothing found, default to something of the correct aspect ratio from
 # - https://www.nga.gov/artworks?keyword=landscape&sortOrder=DEFAULT&artobj_subject=Subject%20Types-%3A%3A-Landscape&pageSize=30&pageNumber=1&lastFacet=artobj_subject
 # - https://artvee.com/c/landscape/?filter_orientation=portrait&query_type_orientation=or

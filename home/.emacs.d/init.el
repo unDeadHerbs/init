@@ -1,4 +1,4 @@
-;;; init.el --- user init file      -*- no-byte-compile: t -*-
+;;; init.el --- user init file      -*- no-byte-compile: t; lexical-binding: t; -*-
 
 ;; Prevent warning that .dotemacs.org is symlink
 (setq vc-follow-symlinks nil)

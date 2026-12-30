@@ -1,0 +1,62 @@
+#! /usr/bin/env zsh
+source ~/.zshrc.d/01-local
+
+init_sync(){
+		sys_conf_reset(){
+				# Because of how I currently work with nix configs, I need
+				# to reset this directory on all other hosts
+				git restore --source=HEAD -- system_config &&
+						git clean -fd -- system_config
+		}
+		init_sync_i(){
+				git f &&
+						git p &&
+						git submodules-fix
+		}
+
+		# Double pass to ensure all directions are sync'd
+		ls -d ~/network/*/home/*/init | while read ppp; do pushd "$ppp"; sys_conf_reset || return; init_sync_i || return; popd ; done	 
+		pushd ~/init
+		init_sync_i || return
+		popd
+		ls -d ~/network/*/home/*/init | while read ppp; do pushd "$ppp"; init_sync_i || return; popd ; done		
+}
+init_stat(){
+		{
+				pushd ~/init
+				git stat
+				popd
+				# TODO: Only output if there is a status to show
+				ls -d ~/network/*/home/*/init | while read ppp; do pushd "$ppp"; g stat; popd ; done
+		} 2> /dev/null
+}
+org_sync(){
+		pushd ~/org
+		git add roam > /dev/null
+		git commit -m "windmills `sdate`"
+		# TODO: Show the current hash just in case anything bad happens?
+
+		full_sync(){
+				cd ~/network/
+				ls | while read sys_name; do
+						[[ -e "/home/udh/network/$sys_name/home/udh/org/.git" ]] || continue
+						# TODO: Call =git mergetool= to fix conflicts
+						figlet Syncing $sys_name
+						cd "/home/udh/network/$sys_name/home/udh/org"
+						git fetch
+						git merge --ff-only origin/HEAD # > /dev/null
+						git submodules-fix
+						git add roam > /dev/null
+						git commit -m "$sys_name `sdate`" # > /dev/null
+						git merge --no-ff origin/HEAD # > /dev/null
+						git push
+						cd ~/org
+						git merge --ff "$sys_name" # > /dev/null
+				done
+		}
+		
+		# Two passes to ensure bidirectional syncing
+		full_sync
+		full_sync
+		popd
+}
